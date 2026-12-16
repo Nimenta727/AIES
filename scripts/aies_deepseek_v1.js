@@ -1,5 +1,5 @@
 /*
- * AIES v1.0.4 — DeepSeek-only Apple extension adapter for Shadowrocket.
+ * AIES v1.0.5 — DeepSeek-only Apple extension adapter for Shadowrocket.
  * MIT; protocol design adapted from Siri-LLM by baby (Yu9191), 2026.
  * https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
  * See docs/THIRD_PARTY_SIRI_LLM_LICENSE.md for attribution and MIT terms.
@@ -202,12 +202,49 @@
     frame(choices+".added",{index:0,choice:{output:[],id:cid,continue_url:continuation,status:"incomplete"}});
     frame(items+".added",{choice_index:0,item:message([]),index:0});
     frame(content+".added",{item_index:0,choice_index:0,index:0,content:atom("")});
-    // Match Siri-LLM's known text contract: first emit the escaped body, then
-    // the fixed metadata tail. Unknown required schema properties are not fabricated.
+    // Emit the response contract actually advertised by the client.
+    // iOS 27.3/noRTI observed 2026-12-17: content + summary +
+    // isRequestingUserInput (boolean|null), additionalProperties=false.
+    // A final model answer is not requesting input: explicitly false, not null.
+    var fields=format.props||{}, required=format.required||[];
+    var strict=Boolean(format.schema && format.schema.additionalProperties===false && Object.keys(fields).length);
+    var known=Object.create(null);
+    known.summary=summary;
+    known.isRequestingUserInput=false;
+    known.suggestions=["","",""];
+    known.refinements=refinements;
+    known.title=summary;
+    var meta=Object.create(null);
+    var defaults=format.writing?["refinements"]:["suggestions","summary"];
+    if(Object.prototype.hasOwnProperty.call(fields,"isRequestingUserInput")||
+       required.indexOf("isRequestingUserInput")>=0) defaults.push("isRequestingUserInput");
+    // Required keys first; only recognized metadata. Omit undeclared
+    // suggestions and all other extras when additionalProperties=false.
+    required.concat(defaults).forEach(function(k){
+      if(k===format.key || Object.prototype.hasOwnProperty.call(meta,k))return;
+      if(strict&&!Object.prototype.hasOwnProperty.call(fields,k)) {
+        if(required.indexOf(k)>=0)throw Error("SCHEMA_REQUIRED_UNDECLARED");
+        return;
+      }
+      if(!Object.prototype.hasOwnProperty.call(known,k)) {
+        if(required.indexOf(k)>=0)throw Error("SCHEMA_REQUIRED_UNKNOWN");
+        return;
+      }
+      var spec=fields[k]||{}, val=known[k];
+      var kind=Array.isArray(val)?"array":typeof val;
+      var types=Array.isArray(spec.type)?spec.type:[spec.type];
+      if((spec.type&&types.indexOf(kind)<0)||
+         (Object.prototype.hasOwnProperty.call(spec,"const")&&spec.const!==val)||
+         (Array.isArray(spec.enum)&&spec.enum.indexOf(val)<0)) {
+        if(required.indexOf(k)>=0)throw Error("SCHEMA_METADATA_TYPE_INVALID");
+        return;
+      }
+      meta[k]=val;
+    });
     var prefix = "{"+JSON.stringify(format.key)+":\"";
-    var suffix = format.writing
-      ? "\", \"refinements\":["+refinements.map(function(v){return JSON.stringify(v);}).join(", ")+"]}"
-      : "\", \"suggestions\":[\"\", \"\", \"\"], \"summary\": "+JSON.stringify(summary)+"}";
+    var suffix = "\""+Object.keys(meta).map(function(k){
+      return ", "+JSON.stringify(k)+":"+JSON.stringify(meta[k]);
+    }).join("")+"}";
     var chars = Array.from(answer);
     var full = "";
     function delta(part) {
@@ -223,8 +260,14 @@
     // Validate concatenation without retaining/logging the answer.
     var check = JSON.parse(full);
     if (check[format.key] !== answer) throw Error("SSE_PAYLOAD_INVALID");
-    var missing=(format.required||[]).filter(function(k){return !Object.prototype.hasOwnProperty.call(check,k);});
-    if(missing.length)log("SCHEMA_OUTPUT_MISSING "+JSON.stringify(missing.slice(0,40).map(contractName)));
+    var missing=required.filter(function(k){return !Object.prototype.hasOwnProperty.call(check,k);});
+    var extra=strict?Object.keys(check).filter(function(k){return !Object.prototype.hasOwnProperty.call(fields,k);}):[];
+    if(missing.length || extra.length) {
+      if(missing.length)log("SCHEMA_OUTPUT_MISSING "+JSON.stringify(missing.slice(0,40).map(contractName)));
+      if(extra.length)log("SCHEMA_OUTPUT_EXTRA "+JSON.stringify(extra.slice(0,40).map(contractName)));
+      throw Error("SCHEMA_OUTPUT_INVALID");
+    }
+    log("SCHEMA_OUTPUT_VALID "+JSON.stringify(Object.keys(check).map(contractName)));
     frame(content+".text.value.done",{item_index:0,choice_index:0,content_index:0,value:full});
     frame(content+".done",{item_index:0,choice_index:0,index:0,content:atom(full)});
     var output = message([atom(full)]);
@@ -252,7 +295,7 @@
     var match=req && ROUTE.exec(String(req.url||""));
     if (!match) return finish({});
     log("REQUEST_ENTER");
-    log("VERSION_104");
+    log("VERSION_105");
     if (String(req.method||req.httpMethod||"").toUpperCase()!=="POST") return reject("UNSUPPORTED_METHOD");
     var format=parse(req.body);
     log(format.writing ? "SCENE_WRITING" : "SCENE_SIRI");
