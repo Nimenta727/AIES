@@ -39,3 +39,7 @@
 ## v1.0.3 — Siri 原生输出契约对齐
 
 用户 23:50 已观察到 MODEL_REQUEST_START、DEEPSEEK_OK，但 Siri UI 仍显示无法获得回答。新版按 Siri-LLM 的已公开文字响应方法输出固定正文 / suggestions / summary（Compose 为正文 / refinements），避免额外伪造未验证的必填元数据；分段按正文字符转义，然后单独结束 JSON，使用 DeepSeek 聊天站点作为继续对话 URL。保留正文来源标记，不修改 API 或会话路由。日志增加 VERSION_103 / SSE_READY / RESPONSE_SUBMIT，后两项分别表示本地 SSE 生成成功与准备交付给 Shadowrocket，不代表客户端已显示。若 Apple 客户端确实校验了额外必填字段，仍可能失败，需进一步获得真实响应结构证据。仅静态语法检查，未发起 API 或真机实验。
+
+## 2026-12-17 — HTTP/1.1 MITM 兼容设置
+
+00:38 真机日志确认 VERSION_103、DEEPSEEK_OK、SSE_READY、RESPONSE_SUBMIT，而 Siri UI 仍未显示。Shadowrocket News 2.2.81 (3146/3149) 更新说明曾涉及 HTTP/2 提前响应正文丢弃及脚本处理状态。当前模块仅将 h2 改为 false，保留 HTTPS 解密、已验证的 CDN pin、DeepSeek 密钥、路由和脚本。此项可能影响当前配置中其他 MITM 请求的 HTTP/2 协商；如不适用请恢复 h2=true。该兼容措施未真机验证，不代表确认唯一根因。请确认实际协商改为 HTTP/1.1、Siri UI 是否显示；若仍失败，需要明确设备版和实际 schema 额外字段，避免重复盲改。

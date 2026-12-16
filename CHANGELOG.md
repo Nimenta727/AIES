@@ -1,5 +1,9 @@
 # Changelog / 更新日志
 
+## 2026-12-17 — v1.0.3 HTTP/1.1 MITM 兼容设置
+
+- 真机 00:38 已完成 DEEPSEEK_OK、SSE_READY、RESPONSE_SUBMIT，但 Siri UI 仍失败。针对 Shadowrocket 已有 HTTP/2 本地提前响应缺陷修复记录，模块改用 h2=false；不改引擎、API、密钥、路由或脚本提交。尚未确认根因或真机效果。[维护记录](docs/routine/2026-12-17-http1-response-transport.md)
+
 ## 2026-12-16 — v1.0.3 对齐 Siri-LLM 文本 SSE 输出
 
 - 23:50 真机日志 DeepSeek 成功返回，Siri UI 仍拒绝回答。对照 Siri-LLM 的 encoder / provider / completion 路径，调整固定文本 JSON、正文增量边界、独立元数据尾帧、续聊网址和 HTTP 缓存头。

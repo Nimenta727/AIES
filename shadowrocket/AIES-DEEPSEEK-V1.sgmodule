@@ -1,13 +1,13 @@
-#!name=AIES DeepSeek v1.0.3 CDN
+#!name=AIES DeepSeek v1.0.3 H1 CDN
 #!desc=DeepSeek only. Native Siri text and WritingTools Compose. No Qwen inference fallback. Use local API key. Disable legacy AIES modules.
 #!system=ios
 
 # Repository renamed to Nimenta727/AIES; use the new import URL.
 # Import this module only. Existing SAIRS_DEEPSEEK_API_KEY is reused if present.
 # One request hook covers initial and session-scoped continuation. No response hooks or reject routing.
-# Direct synthetic SSE adapter, based on Siri-LLM; Shadowrocket UI compatibility not independently verified.
+# HTTP/1.1 MITM compatibility: avoids the HTTP/2 local-response path; not device-verified. Restore h2=true if needed.
 [MITM]
-h2 = true
+h2 = false
 hostname = %APPEND% prod-yabuli.qianwen.com
 
 [Script]
