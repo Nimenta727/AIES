@@ -1,19 +1,21 @@
 /*
- * AIES v1.0.5 — DeepSeek-only Apple extension adapter for Shadowrocket.
+ * AIES v1.1.0 — DeepSeek-only Apple extension adapter for Shadowrocket.
  * MIT; protocol design adapted from Siri-LLM by baby (Yu9191), 2026.
  * https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
  * See docs/THIRD_PARTY_SIRI_LLM_LICENSE.md for attribution and MIT terms.
- * No Qwen network call, no remote configuration, no raw payload logging.
+ * Qwen receives only a fixed placeholder and necessary protocol metadata; no raw payload logging.
  */
 (function () {
   "use strict";
   var KEY = "SAIRS_DEEPSEEK_API_KEY";
-  var HISTORY = "AIES_V1_LOCAL_SESSIONS";
+  var HISTORY = "AIES_V11_NATIVE_SESSIONS";
+  var TX = "AIES_V11_NATIVE_TRANSACTIONS";
   var API = "https://api.deepseek.com/chat/completions";
   var MODEL = "deepseek-flash";
   var ROUTE = /^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:([A-Za-z0-9_-]{1,160})\/)?responses(?:\?[^#]*)?$/;
   var TTL = 600000, MAX_SESSIONS = 6, MAX_MESSAGES = 24, MAX_CHARS = 24000;
   var req = typeof $request !== "undefined" ? $request : null;
+  var res = typeof $response !== "undefined" ? $response : null;
   var completed = false, timer = null;
   var nativeModel = "qwenapp-apple-tqa";
   var SOURCE_MARKER = "【DeepSeek · AIES】";
@@ -26,7 +28,8 @@
   }
   function reject(code) {
     log(code);
-    finish({response:{status:502,headers:{"Content-Type":"application/json","Cache-Control":"no-store"},body:JSON.stringify({error:"AIES: " + code})}});
+    var failure={status:502,headers:{"Content-Type":"application/json","Cache-Control":"no-store"},body:JSON.stringify({error:"AIES: " + code})};
+    finish(res ? failure : {response:failure});
   }
   function header(name) {
     var h = req.headers || {};
@@ -171,11 +174,11 @@
   function lookup(id, writing) {
     return sessions().find(function(e){return e.id===id && e.writing===writing;});
   }
-  function remember(id, writing, messages) {
+  function remember(id, writing, messages, choice) {
     var list = messages.slice(-MAX_MESSAGES);
     while (list.length && (list[0].role !== "user" || list.reduce(function(n,m){return n+m.content.length;},0)>MAX_CHARS)) list.shift();
     var all = sessions().filter(function(e){return e.id!==id;});
-    if (list.length) all.push({id:id,writing:writing,t:Date.now(),messages:list});
+    if (list.length) all.push({id:id,writing:writing,t:Date.now(),messages:list,choice:choice});
     try {
       if (!$persistentStore.write(JSON.stringify(all.slice(-MAX_SESSIONS)),HISTORY)) log("HISTORY_WRITE_FAILED");
     } catch (_) { log("HISTORY_WRITE_FAILED"); }
@@ -278,6 +281,163 @@
     frame(base+".done",{notices:[],session_id:id,created_at:Math.floor(Date.now()/1000),model:nativeModel,id:rid,choices:[terminal],object:base});
     return frames.join("");
   }
+  // Native carrier: rebuild an intentionally small request; never forward the original body.
+  function validId(v){return typeof v==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(v);}
+  function clientStart(){var v=header("x-request-client-start");return /^\d{9,13}(?:\.\d{1,9})?$/.test(v)?v:"";}
+  function txRows(){
+    try {
+      var x=JSON.parse(read(TX)||"[]"),now=Date.now();
+      return Array.isArray(x)?x.filter(function(t){return t&&validId(t.token)&&typeof t.when==="number"&&now-t.when>=0&&now-t.when<90000;}):[];
+    }catch(_){return [];}
+  }
+  function txSave(rows){try{return Boolean($persistentStore.write(JSON.stringify(rows.slice(-6)),TX));}catch(_){return false;}}
+  function reserve(t){
+    var all=txRows();
+    // Ambiguous native alias cannot be reused even if the request tag is lost.
+    if(t.start&&all.some(function(x){return x.start===t.start&&x.url===t.url;}))return false;
+    all.push(t);return txSave(all);
+  }
+  function take(){
+    var all=txRows(),tag=header("x-aies-request-id"),stamp=clientStart();
+    var byTag=tag?all.filter(function(t){return t.token===tag&&t.url===req.url;}):[];
+    var byTime=stamp?all.filter(function(t){return t.start===stamp&&t.url===req.url;}):[];
+    if(tag&&byTag.length!==1)return null;
+    if(byTime.length>1)return null;
+    if(byTag.length&&byTime.length&&byTag[0].token!==byTime[0].token)return null;
+    var t=byTag[0]||byTime[0];
+    if(!t||!txSave(all.filter(function(x){return x.token!==t.token;})))return null;
+    log(byTag.length?"NATIVE_TX_TAG_MATCH":"NATIVE_TX_START_MATCH");return t;
+  }
+  function makeCarrier(raw,format,prior,match,token){
+    var b=typeof raw==="string"?JSON.parse(raw):raw;
+    var c=b.configuration||{},q=c.query||{}, group=c.response_configuration_group_id;
+    if(typeof group!=="string"||!(/^(?:siri\.[A-Za-z0-9_.-]{1,60}|compose_[A-Za-z0-9_.-]{1,60})$/i.test(group)))throw Error("CARRIER_GROUP_UNSUPPORTED");
+    // These are ordinary Apple protocol descriptors, not request content.
+    var query={};
+    if(typeof q.platform==="string"&&/^(iOS|iPadOS|macOS)$/i.test(q.platform))query.platform=q.platform;
+    if(typeof q.locale==="string"&&/^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8}){0,2}$/.test(q.locale))query.locale=q.locale;
+    ["os_major_version","os_minor_version","os_patch_version"].forEach(function(k){if(Number.isInteger(q[k])&&q[k]>=0&&q[k]<100)query[k]=q[k];});
+    var srcfmt=(b.response_format||{}).json_schema||{};
+    var properties={},required=format.required||[], probable=Object.keys(format.props||{});
+    // Restrict carrier to the already supported text contract. Reconstruct the
+    // schema itself, without descriptions, examples, tool definitions or values.
+    var names=probable.length?probable:(format.writing?[format.key,"refinements"]:[format.key,"summary","suggestions"]);
+    if(names.length>12||required.some(function(k){return names.indexOf(k)<0;}))throw Error("CARRIER_SCHEMA_UNSUPPORTED");
+    names.forEach(function(k){
+      if(k===format.key||k==="summary"||k==="title")properties[k]={type:"string"};
+      else if(k==="isRequestingUserInput")properties[k]={type:["boolean","null"]};
+      else if(k==="suggestions"||k==="refinements")properties[k]={type:"array",items:{type:"string"}};
+      else throw Error("CARRIER_SCHEMA_UNSUPPORTED");
+    });
+    var canonicalRequired=required.length?required:names;
+    var carrierSchema={type:"object",properties:properties,required:canonicalRequired,additionalProperties:false};
+    var order=format.schema&&format.schema["x-order"];
+    if(Array.isArray(order)&&order.every(function(k){return names.indexOf(k)>=0;}))carrierSchema["x-order"]=order;
+    var schemaName=typeof srcfmt.name==="string"&&/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(srcfmt.name)?srcfmt.name:"text_response";
+    var fmtType=b.response_format&&b.response_format.type;
+    if(fmtType!==undefined&&fmtType!=="json_schema")throw Error("CARRIER_FORMAT_UNSUPPORTED");
+    var out={configuration:{query:query,response_configuration_group_id:group,template_variable_definition_overrides:[],template_variables:[]},
+      input:[{type:"message",message:{role:"user",content:[{type:"text",text:"Reply with OK."}]}}],
+      client_tools:[],server_tools:[],response_format:{type:"json_schema",json_schema:{name:schemaName,content_property:format.key,strict:true,schema:carrierSchema}},stream:true};
+    if(typeof b.input_hint==="string")out.input_hint="Reply with OK.";
+    if(match[1]){
+      if(!prior||!validId(prior.choice))throw Error("NATIVE_CONTEXT_MISSING");
+      if(b.previous_choice_id!==undefined&&b.previous_choice_id!==null&&b.previous_choice_id!==""&&b.previous_choice_id!==prior.choice)throw Error("NATIVE_CHOICE_MISMATCH");
+      out.previous_choice_id=prior.choice;
+    }
+    // Preserve only transport/auth headers necessary for the original Qwen endpoint.
+    // The DeepSeek credential is never sent there.
+    var headers={},allowed=["host","accept","accept-language","authorization","x-private-access-token","user-agent","cache-control","x-request-client-start","connection"];
+    Object.keys(req.headers||{}).forEach(function(k){if(allowed.indexOf(k.toLowerCase())>=0)headers[k]=req.headers[k];});
+    headers["Content-Type"]="application/json";
+    headers["X-AIES-Request-ID"]=token;
+    return {headers:headers,body:JSON.stringify(out)};
+  }
+  // Parse native SSE and replace every text-bearing snapshot; retain the actual
+  // upstream session/response/choice IDs and event envelopes. No Qwen text fallback.
+  function rewriteNative(raw,tx){
+    if(typeof raw!=="string"||!raw.length||raw.length>4194304)throw Error("NATIVE_SSE_UNAVAILABLE");
+    var b="session.response",c=b+".choices[]",it=c+".items[]",m=it+".message.content[]";
+    var begin=tx.sid?[b+".created",c+".added",it+".added",m+".added"]:["session.created",b+".created",c+".added",it+".added",m+".added"];
+    var end=[m+".text.value.done",m+".done",it+".done",c+".completed",c+".done",b+".done"];
+    var deltaName=m+".text.value.delta",annotationName=m+".text.annotations[].added";
+    var rows=[],seenDone=false,seenContent=false,annotations=0;
+    raw.replace(/\r\n/g,"\n").replace(/\r/g,"\n").split(/\n\n+/).forEach(function(part){
+      var name="",lines=[];
+      part.split("\n").forEach(function(line){
+        if(line.indexOf("event:")===0)name=line.slice(6).trim();
+        else if(line.indexOf("data:")===0)lines.push(line.slice(5).replace(/^ /,""));
+        else if(line && line[0]!==":" && !/^(?:id|retry):/.test(line))throw Error("NATIVE_FRAME_UNSUPPORTED");
+      });
+      if(!name&&!lines.length)return;
+      var obj=JSON.parse(lines.join("\n"));
+      if(!name||!obj||obj.type!==name||!obj[name]||typeof obj[name]!=="object")throw Error("NATIVE_FRAME_INVALID");
+      if(name===annotationName){if(!seenDone||seenContent||++annotations>64)throw Error("NATIVE_ANNOTATION_ORDER");return;}
+      if(name===m+".text.value.done")seenDone=true;
+      if(name===m+".done")seenContent=true;
+      rows.push({name:name,data:obj[name]});
+    });
+    if(rows.length<begin.length+end.length+1||rows.length>512)throw Error("NATIVE_FRAME_COUNT");
+    begin.forEach(function(n,i){if(rows[i].name!==n)throw Error("NATIVE_OPEN_ORDER");});
+    end.forEach(function(n,i){if(rows[rows.length-end.length+i].name!==n)throw Error("NATIVE_CLOSE_ORDER");});
+    var deltas=rows.slice(begin.length,-end.length);
+    if(!deltas.length||deltas.some(function(r){return r.name!==deltaName||typeof r.data.delta!=="string";}))throw Error("NATIVE_DELTA_ORDER");
+    var opening=rows[tx.sid?0:1].data,oChoice=rows[tx.sid?1:2].data.choice;
+    var closing=rows[rows.length-1].data;
+    var sid=tx.sid||rows[0].data.id;
+    if(!validId(sid)||opening.session_id!==sid||closing.session_id!==sid||!validId(opening.id)||closing.id!==opening.id||!oChoice||!validId(oChoice.id))throw Error("NATIVE_ID_MISMATCH");
+    if(!Array.isArray(closing.choices)||closing.choices.length!==1||closing.choices[0].id!==oChoice.id)throw Error("NATIVE_CHOICE_MISMATCH");
+    function empty(v){return v===undefined||(Array.isArray(v)&&v.length===0);}
+    if(!empty(opening.notices)||!empty(closing.notices)||!empty(oChoice.output))throw Error("NATIVE_UNSUPPORTED_NOTICE");
+    var old=deltas.map(function(r){return r.data.delta;}).join("");
+    var tail=rows.slice(-6);if(tail[0].data.value!==old)throw Error("NATIVE_TEXT_MISMATCH");
+    // Check all original terminal snapshots before replacing any; preserve
+    // native metadata but discard every original text value and annotations.
+    function atom(a,initial){
+      if(!a||a.type!=="text"||!a.text||typeof a.text.value!=="string")throw Error("NATIVE_NON_TEXT");
+      if(initial?a.text.value!=="" : a.text.value!==old)throw Error("NATIVE_TEXT_MISMATCH");
+      a.text.value=initial?"":tx.payload;a.text.annotations=[];
+    }
+    function item(x,initial){
+      if(!x||x.type!=="message"||!x.message||x.message.role!=="assistant"||!Array.isArray(x.message.content))throw Error("NATIVE_NON_TEXT_ITEM");
+      if(initial){if(x.message.content.length)throw Error("NATIVE_NONEMPTY_ITEM");return;}
+      if(x.message.content.length!==1)throw Error("NATIVE_MULTI_ITEM");
+      atom(x.message.content[0],false);
+    }
+    function choice(x){
+      if(!x||x.id!==oChoice.id||!empty(x.moderation)||!Array.isArray(x.output)||x.output.length!==1)throw Error("NATIVE_CHOICE_MISMATCH");
+      item(x.output[0],false);
+    }
+    item(rows[begin.length-2].data.item,true);
+    atom(rows[begin.length-1].data.content,true);
+    atom(tail[1].data.content,false);item(tail[2].data.item,false);
+    choice(tail[3].data.choice);choice(tail[4].data.choice);choice(closing.choices[0]);
+    tail[0].data.value=tx.payload;
+    var chars=Array.from(tx.payload),step=Math.ceil(chars.length/deltas.length);
+    deltas.forEach(function(r,i){r.data.delta=chars.slice(i*step,(i+1)*step).join("");});
+    var result=rows.map(function(r){var d={};d[r.name]=r.data;d.type=r.name;return "event: "+r.name+"\ndata: "+JSON.stringify(d)+"\n\n";}).join("");
+    return {body:result,id:sid,choice:oChoice.id};
+  }
+  function nativeResponse(){
+    var tx=take();
+    if(!tx)return reject("NATIVE_CORRELATION_MISSING");
+    var upstreamStatus=res.status||res.statusCode; var statusMatch=/^(?:HTTP\/[^ ]+\s+)?(\d{3})(?:\s|$)/.exec(String(upstreamStatus||""));
+    if(!statusMatch||Number(statusMatch[1])!==200)return reject("NATIVE_UPSTREAM_HTTP_ERROR");
+    var output;
+    try{output=rewriteNative(res.body,tx);}catch(e){
+      var code=String(e.message||"");
+      return reject(/^NATIVE_[A-Z_]+$/.test(code)?code:"NATIVE_REWRITE_FAILED");
+    }
+    remember(output.id,tx.writing,tx.messages,output.choice);
+    var headers={};
+    Object.keys(res.headers||{}).forEach(function(k){
+      if(!/^(?:content-length|content-encoding|transfer-encoding|connection|content-type|cache-control)$/i.test(k))headers[k]=res.headers[k];
+    });
+    headers["Content-Type"]="text/event-stream; charset=utf-8";
+    headers["Cache-Control"]="no-cache";
+    log("NATIVE_SSE_REWRITTEN");
+    finish({status:200,headers:headers,body:output.body});
+  }
   function answer(id,resumed,format,text,refs,summary,code) {
     if (completed) return;
     log(code);
@@ -295,7 +455,8 @@
     var match=req && ROUTE.exec(String(req.url||""));
     if (!match) return finish({});
     log("REQUEST_ENTER");
-    log("VERSION_105");
+    log("VERSION_110");
+    if(res){nativeResponse();return;}
     if (String(req.method||req.httpMethod||"").toUpperCase()!=="POST") return reject("UNSUPPORTED_METHOD");
     var format=parse(req.body);
     log(format.writing ? "SCENE_WRITING" : "SCENE_SIRI");
@@ -308,6 +469,9 @@
     function error(code,display){answer(id,resumed,format,"DeepSeek："+display,refs,"DeepSeek · AIES",code);}
     // Never use another session's history. An incomplete/expired session starts with the current question only.
     if (resumed && !past && !current.some(function(m){return m.role==="assistant";})) log("CONTEXT_UNAVAILABLE_CURRENT_TURN_ONLY");
+    var token="aies_"+uuid().replace(/-/g,"");
+    var carrier;
+    try {carrier=makeCarrier(req.body,format,past,match,token);}catch(e){return reject(/^CARRIER_[A-Z_]+$|^NATIVE_[A-Z_]+$/.test(String(e.message))?e.message:"CARRIER_BUILD_FAILED");}
     var key=String(read(KEY)||"").trim();
     if (!/^sk-[A-Za-z0-9_-]{12,}$/.test(key)) return error("KEY_NOT_CONFIGURED","请先在 Shadowrocket 本地配置 API Key。");
     var sys=format.writing?
@@ -327,8 +491,17 @@
         var text=choice&&choice.message&&choice.message.content;
         if(typeof text!=="string"||!text.trim()||["stop","length"].indexOf(choice.finish_reason)<0) return error("INVALID_MODEL_REPLY","模型未返回有效文本。");
         text=text.trim();
-        remember(id,format.writing,full.concat([{role:"assistant",content:text}]));
-        answer(id,resumed,format,SOURCE_MARKER+"\n"+text,refs,summary,choice.finish_reason==="length"?"DEEPSEEK_OK_TRUNCATED":"DEEPSEEK_OK");
+        log(choice.finish_reason==="length"?"DEEPSEEK_OK_TRUNCATED":"DEEPSEEK_OK");
+        // Reuse the validated text contract encoder only to obtain its exact JSON.
+        // The synthetic SSE IDs are discarded; nothing synthetic is sent to Siri.
+        var temp=encode(id,resumed,format,SOURCE_MARKER+"\n"+text,refs,summary);
+        var doneFrame=temp.split("\n\n").find(function(f){return /^event: .+\.text\.value\.done\n/.test(f);});
+        if(!doneFrame)return reject("NATIVE_PAYLOAD_BUILD_FAILED");
+        var valueObj=JSON.parse(doneFrame.split("\n")[1].slice(6)), payload=valueObj[valueObj.type].value;
+        var tx={token:token,start:clientStart(),url:req.url,when:Date.now(),sid:match[1]||"",writing:format.writing,payload:payload,messages:bounded(full.concat([{role:"assistant",content:text}]))};
+        if(!reserve(tx))return reject("NATIVE_TRANSACTION_STORE_FAILED");
+        log("NATIVE_PLACEHOLDER_FORWARD");
+        finish(carrier);
       } catch (_) { error("MODEL_RESPONSE_ERROR","无法解析模型响应。"); }
     });
   } catch(e) {
