@@ -1,5 +1,5 @@
 /*
- * AIES v1.0.2 — DeepSeek-only Apple extension adapter for Shadowrocket.
+ * AIES v1.0.3 — DeepSeek-only Apple extension adapter for Shadowrocket.
  * MIT; protocol design adapted from Siri-LLM by baby (Yu9191), 2026.
  * https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
  * See docs/THIRD_PARTY_SIRI_LLM_LICENSE.md for attribution and MIT terms.
@@ -22,7 +22,7 @@
     if (completed) return;
     completed = true;
     if (timer !== null) clearTimeout(timer);
-    $done(result);
+    try { $done(result); } catch (_) { log("RESPONSE_SUBMIT_FAILED"); }
   }
   function reject(code) {
     log(code);
@@ -144,45 +144,33 @@
     }
     function atom(value){ return {text:{annotations:[],value:value},type:"text"}; }
     function message(parts){ return {type:"message",message:{role:"assistant",content:parts}}; }
-    var continuation = "https://www.deepseek.com/";
+    var continuation = "https://chat.deepseek.com";
     if (!resumed) frame("session.created",{expires_at:now+600,expires_after:{seconds:600,anchor:"last_active_at"},last_active_at:now,created_at:now,id:id,object:"session"});
     frame(base+".created",{notices:[],session_id:id,created_at:now,model:nativeModel,id:rid,choices:[],object:base});
     frame(choices+".added",{index:0,choice:{output:[],id:cid,continue_url:continuation,status:"incomplete"}});
     frame(items+".added",{choice_index:0,item:message([]),index:0});
     frame(content+".added",{item_index:0,choice_index:0,index:0,content:atom("")});
-    var payload = Object.create(null); payload[format.key] = answer;
-    var fields = format.props || {};
-    var required = format.required || [];
-    var strict = format.schema && format.schema.additionalProperties===false && Object.keys(fields).length>0;
-    function allowed(k){return !strict || Object.prototype.hasOwnProperty.call(fields,k);}
-    function neutral(spec,depth) {
-      if (!spec || typeof spec!=="object" || depth>3) return null;
-      if (Object.prototype.hasOwnProperty.call(spec,"const") && (spec.const===null || ["string","number","boolean"].indexOf(typeof spec.const)>=0)) return spec.const;
-      if (Array.isArray(spec.enum) && spec.enum.length && spec.enum.every(function(v){return v===null||["string","number","boolean"].indexOf(typeof v)>=0;})) return spec.enum[0];
-      var type=Array.isArray(spec.type)?(spec.type.indexOf("null")>=0?"null":spec.type[0]):spec.type;
-      if (type==="string") return "";
-      if (type==="boolean") return false;
-      if (type==="number" || type==="integer") return typeof spec.minimum==="number" && spec.minimum>0 ? spec.minimum : 0;
-      if (type==="array") {
-        var count=Number.isInteger(spec.minItems)?Math.min(8,Math.max(0,spec.minItems)):0;
-        return Array.from({length:count},function(){return neutral(spec.items,depth+1);});
-      }
-      if (type==="object") return {};
-      return null;
+    // Match Siri-LLM's known text contract: first emit the escaped body, then
+    // the fixed metadata tail. Unknown required schema properties are not fabricated.
+    var prefix = "{"+JSON.stringify(format.key)+":\"";
+    var suffix = format.writing
+      ? "\", \"refinements\":["+refinements.map(function(v){return JSON.stringify(v);}).join(", ")+"]}"
+      : "\", \"suggestions\":[\"\", \"\", \"\"], \"summary\": "+JSON.stringify(summary)+"}";
+    var chars = Array.from(answer);
+    var full = "";
+    function delta(part) {
+      full += part;
+      frame(content+".text.value.delta",{item_index:0,choice_index:0,content_index:0,delta:part});
     }
-    if (format.writing && allowed("refinements")) payload.refinements=refinements;
-    if (!format.writing && allowed("suggestions")) payload.suggestions=["","",""];
-    if (!format.writing && allowed("summary")) payload.summary=summary;
-    required.forEach(function(k){
-      if (Object.prototype.hasOwnProperty.call(payload,k)) return;
-      if(k==="summary" || k==="title") payload[k]=summary;
-      else if(k==="suggestions") payload[k]=["","",""];
-      else if(k==="refinements") payload[k]=refinements;
-      else payload[k]=neutral(fields[k],0);
-    });
-    var full = JSON.stringify(payload);
-    var chars = Array.from(full);
-    for(var i=0;i<chars.length;i+=40) frame(content+".text.value.delta",{item_index:0,choice_index:0,content_index:0,delta:chars.slice(i,i+40).join("")});
+    for(var i=0;i<chars.length;i+=40) {
+      var chunk = chars.slice(i,i+40).join("");
+      delta((i===0?prefix:"")+JSON.stringify(chunk).slice(1,-1));
+    }
+    if(!chars.length) delta(prefix);
+    delta(suffix);
+    // Validate concatenation without retaining/logging the answer.
+    var check = JSON.parse(full);
+    if (check[format.key] !== answer) throw Error("SSE_PAYLOAD_INVALID");
     frame(content+".text.value.done",{item_index:0,choice_index:0,content_index:0,value:full});
     frame(content+".done",{item_index:0,choice_index:0,index:0,content:atom(full)});
     var output = message([atom(full)]);
@@ -196,12 +184,21 @@
   function answer(id,resumed,format,text,refs,summary,code) {
     if (completed) return;
     log(code);
-    finish({response:{status:200,headers:{"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-cache, no-store"},body:encode(id,resumed,format,text,refs,summary)}});
+    var body;
+    try {
+      body = encode(id,resumed,format,text,refs,summary);
+    } catch (_) {
+      return reject("SSE_BUILD_FAILED");
+    }
+    log("SSE_READY");
+    log("RESPONSE_SUBMIT");
+    finish({response:{status:200,headers:{"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-cache"},body:body}});
   }
   try {
     var match=req && ROUTE.exec(String(req.url||""));
     if (!match) return finish({});
     log("REQUEST_ENTER");
+    log("VERSION_103");
     if (String(req.method||req.httpMethod||"").toUpperCase()!=="POST") return reject("UNSUPPORTED_METHOD");
     var format=parse(req.body);
     log(format.writing ? "SCENE_WRITING" : "SCENE_SIRI");
@@ -209,7 +206,7 @@
     log(resumed ? "SESSION_FOLLOWUP" : "SESSION_INITIAL");
     var current=format.messages, past=resumed?lookup(id,format.writing):null;
     var full=current.some(function(m){return m.role==="assistant";})?current:bounded((past?past.messages:[]).concat(current));
-    var summary=Array.from(current[current.length-1].content).slice(0,20).join("")||"DeepSeek";
+    var summary=Array.from(current[current.length-1].content.split("\n")[0].trim()).slice(0,20).join("")||"对话";
     var refs=["精炼表达","调整语气","优化结构"];
     function error(code,display){answer(id,resumed,format,"DeepSeek："+display,refs,"DeepSeek · AIES",code);}
     // Never use another session's history. An incomplete/expired session starts with the current question only.
@@ -234,7 +231,7 @@
         if(typeof text!=="string"||!text.trim()||["stop","length"].indexOf(choice.finish_reason)<0) return error("INVALID_MODEL_REPLY","模型未返回有效文本。");
         text=text.trim();
         remember(id,format.writing,full.concat([{role:"assistant",content:text}]));
-        answer(id,resumed,format,SOURCE_MARKER+"\n"+text,refs,SOURCE_MARKER+" "+summary,choice.finish_reason==="length"?"DEEPSEEK_OK_TRUNCATED":"DEEPSEEK_OK");
+        answer(id,resumed,format,SOURCE_MARKER+"\n"+text,refs,summary,choice.finish_reason==="length"?"DEEPSEEK_OK_TRUNCATED":"DEEPSEEK_OK");
       } catch (_) { error("MODEL_RESPONSE_ERROR","无法解析模型响应。"); }
     });
   } catch(e) {
