@@ -1,5 +1,5 @@
 /*
- * AIES v1.0.3 — DeepSeek-only Apple extension adapter for Shadowrocket.
+ * AIES v1.0.4 — DeepSeek-only Apple extension adapter for Shadowrocket.
  * MIT; protocol design adapted from Siri-LLM by baby (Yu9191), 2026.
  * https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
  * See docs/THIRD_PARTY_SIRI_LLM_LICENSE.md for attribution and MIT terms.
@@ -42,6 +42,57 @@
       return (c === "x" ? r : (r&3)|8).toString(16);
     });
   }
+  // Observe only a bounded schema contract; never include raw requests, values,
+  // schema descriptions, defaults, examples, enum members, headers or model text.
+  function contractName(k) {
+    return typeof k==="string" && /^[A-Za-z_][A-Za-z0-9_.-]{0,47}$/.test(k) &&
+      !/(?:token|password|authorization|credential|secret|api.?key|cookie|phone|email|address|account|device|session|user.?id|identifier)/i.test(k) &&
+      !/^(?:constructor|prototype|__proto__)$/i.test(k) ? k : "[redacted]";
+  }
+  function contractType(spec) {
+    var allowed=["object","array","string","number","integer","boolean","null"];
+    if(!spec||typeof spec!=="object")return "?";
+    var types=Array.isArray(spec.type)?spec.type:[spec.type];
+    return types.filter(function(t){return allowed.indexOf(t)>=0;}).join("|")||"?";
+  }
+  function contractShape(spec,depth) {
+    if(!spec||typeof spec!=="object") return {type:"?"};
+    var result={type:contractType(spec)};
+    ["minItems","maxItems","minLength","maxLength","minProperties","maxProperties"].forEach(function(k){
+      if(Number.isInteger(spec[k])&&spec[k]>=0&&spec[k]<=100000) result[k]=spec[k];
+    });
+    if(Array.isArray(spec.enum)) result.enumCount=Math.min(spec.enum.length,1000);
+    if(Object.prototype.hasOwnProperty.call(spec,"const")) result.hasConst=true;
+    if(typeof spec.additionalProperties==="boolean") result.additionalProperties=spec.additionalProperties;
+    ["anyOf","oneOf","allOf"].forEach(function(k){if(Array.isArray(spec[k]))result[k]=spec[k].slice(0,6).map(contractType);});
+    if(depth<2 && spec.items && typeof spec.items==="object") result.items=contractShape(spec.items,depth+1);
+    if(depth<2 && spec.properties && typeof spec.properties==="object"){
+      var req=Array.isArray(spec.required)?spec.required:[];
+      result.properties=Object.keys(spec.properties).slice(0,12).map(function(k){
+        return {key:contractName(k),required:req.indexOf(k)>=0,shape:contractShape(spec.properties[k],depth+1)};
+      });
+    }
+    return result;
+  }
+  function logContract(key,schema,props,required) {
+    try {
+      log("SCHEMA_CONTRACT "+JSON.stringify({
+        contentKey:contractName(key),
+        type:contractType(schema),
+        strictProperties:schema.additionalProperties===false,
+        required:required.slice(0,40).map(contractName),
+        propertyCount:Object.keys(props).length
+      }));
+      // One line per top-level field to avoid truncation by the log viewer.
+      Object.keys(props).slice(0,24).forEach(function(k){
+        log("SCHEMA_FIELD "+JSON.stringify({
+          key:contractName(k),
+          required:required.indexOf(k)>=0,
+          shape:contractShape(props[k],0)
+        }));
+      });
+    } catch (_) { log("SCHEMA_CONTRACT_UNAVAILABLE"); }
+  }
   function parse(raw) {
     var b = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (!b || typeof b !== "object" || !Array.isArray(b.input)) throw Error("INVALID_INPUT");
@@ -75,6 +126,7 @@
     if (props[key] && props[key].type && props[key].type!=="string" && !(Array.isArray(props[key].type)&&props[key].type.indexOf("string")>=0)) throw Error("CONTENT_NOT_TEXT");
     if (fmt.content_property && key!=="content") log("SCHEMA_DYNAMIC_CONTENT_KEY");
     if (required.some(function(k){return [key,"refinements","suggestions","summary"].indexOf(k)<0;})) log("SCHEMA_REQUIRED_METADATA");
+    logContract(key,schema,props,required);
     var messages = [];
     b.input.forEach(function(item){
       if (!item || item.type !== "message" || !item.message) throw Error("UNSUPPORTED_ITEM");
@@ -171,6 +223,8 @@
     // Validate concatenation without retaining/logging the answer.
     var check = JSON.parse(full);
     if (check[format.key] !== answer) throw Error("SSE_PAYLOAD_INVALID");
+    var missing=(format.required||[]).filter(function(k){return !Object.prototype.hasOwnProperty.call(check,k);});
+    if(missing.length)log("SCHEMA_OUTPUT_MISSING "+JSON.stringify(missing.slice(0,40).map(contractName)));
     frame(content+".text.value.done",{item_index:0,choice_index:0,content_index:0,value:full});
     frame(content+".done",{item_index:0,choice_index:0,index:0,content:atom(full)});
     var output = message([atom(full)]);
@@ -198,7 +252,7 @@
     var match=req && ROUTE.exec(String(req.url||""));
     if (!match) return finish({});
     log("REQUEST_ENTER");
-    log("VERSION_103");
+    log("VERSION_104");
     if (String(req.method||req.httpMethod||"").toUpperCase()!=="POST") return reject("UNSUPPORTED_METHOD");
     var format=parse(req.body);
     log(format.writing ? "SCENE_WRITING" : "SCENE_SIRI");
