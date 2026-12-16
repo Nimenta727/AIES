@@ -1,7 +1,8 @@
-#!name=AIES DeepSeek v1.0.1
+#!name=AIES DeepSeek v1.0.1 (AIES)
 #!desc=DeepSeek only. Native Siri text and WritingTools Compose. No Qwen inference fallback. Use local API key. Disable legacy AIES modules.
 #!system=ios
 
+# Repository renamed to Nimenta727/AIES; use the new import URL.
 # Import this module only. Existing SAIRS_DEEPSEEK_API_KEY is reused if present.
 # One request hook covers initial and session-scoped continuation. No response hooks or reject routing.
 # Direct synthetic SSE adapter, based on Siri-LLM; Shadowrocket UI compatibility not independently verified.
@@ -9,4 +10,4 @@
 hostname = %APPEND% prod-yabuli.qianwen.com
 
 [Script]
-AIES DeepSeek = type=http-request,pattern=^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[A-Za-z0-9_-]{1,160}\/)?responses(?:\?[^#]*)?$,requires-body=true,max-size=4194304,timeout=70,script-path=https://raw.githubusercontent.com/Nimenta727/Apple-Intelligence-Exchange-Secure/e131a98de68fc2abadf2bf77ee1cedc04908a23c/scripts/aies_deepseek_v1.js,enable=true
+AIES DeepSeek = type=http-request,pattern=^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[A-Za-z0-9_-]{1,160}\/)?responses(?:\?[^#]*)?$,requires-body=true,max-size=4194304,timeout=70,script-path=https://raw.githubusercontent.com/Nimenta727/AIES/e131a98de68fc2abadf2bf77ee1cedc04908a23c/scripts/aies_deepseek_v1.js,enable=true

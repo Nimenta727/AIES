@@ -1,6 +1,6 @@
 # Apple Intelligence Exchange Secure (AIES)
 
-> **2026-12-16: DeepSeek v1.0 is the sole recommended installation entry.** One request hook, direct DeepSeek API, text Siri and WritingTools Compose, session-scoped continuation. [Module](https://raw.githubusercontent.com/Nimenta727/Apple-Intelligence-Exchange-Secure/main/shadowrocket/AIES-DEEPSEEK-V1.sgmodule) · [Installation guide (Chinese)](docs/INSTALL_DEEPSEEK_V1_ZH.md). Based on public Siri-LLM protocol implementation; not independently device-verified on Shadowrocket. Old modules 60–64 below are archival, not for concurrent use.
+> **2026-12-16: DeepSeek v1.0 is the sole recommended installation entry.** One request hook, direct DeepSeek API, text Siri and WritingTools Compose, session-scoped continuation. [Module](https://raw.githubusercontent.com/Nimenta727/AIES/main/shadowrocket/AIES-DEEPSEEK-V1.sgmodule) · [Installation guide (Chinese)](docs/INSTALL_DEEPSEEK_V1_ZH.md). Based on public Siri-LLM protocol implementation; not independently device-verified on Shadowrocket. Old modules 60–64 below are archival, not for concurrent use.
 
 ## Historical archive (old installation advice)
 

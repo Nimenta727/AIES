@@ -8,7 +8,7 @@
 2. 确认 Shadowrocket 的 MITM 根证书已安装并在 iOS 设置中完全信任；MITM 功能已开启，模块的 hostname 只包括 prod-yabuli.qianwen.com。
 3. 在配置 → 模块中，从 URL 添加：
    
-   https://raw.githubusercontent.com/Nimenta727/Apple-Intelligence-Exchange-Secure/main/shadowrocket/AIES-DEEPSEEK-V1.sgmodule
+   https://raw.githubusercontent.com/Nimenta727/AIES/main/shadowrocket/AIES-DEEPSEEK-V1.sgmodule
 
    该模块自动拉取固定提交的引擎，不需要手动安装 JS 到 Script 文件夹。
 4. 如果以前写入的 API Key 仍在 Shadowrocket 本地存储，不需要再次配置。否则下载 [provision_key_ONCE.js](../scripts/provision_key_ONCE.js)，只在设备临时副本中替换占位符，通过 Shadowrocket 本地脚本测试执行一次，然后移除含真实 Key 的临时文件；不要把 Key 粘贴到模块 URL、仓库或日志。

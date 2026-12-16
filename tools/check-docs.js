@@ -176,6 +176,6 @@ if(/DOMAIN,prod-yabuli\.qianwen\.com,REJECT/.test(moduleText))fail("conflicting 
 if(/api_key=|Authorization:\s*Bearer\s+(?!["']?\+)/i.test(moduleText))fail("sensitive config in module");
 const v1Module=fs.readFileSync(path.join(root,"shadowrocket/AIES-DEEPSEEK-V1.sgmodule"),"utf8");
 const v1Hooks=v1Module.match(/^AIES DeepSeek = .*type=http-request.*script-path=.*$/gm)||[];
-if(v1Hooks.length!==1||/type=http-response/.test(v1Module)||!v1Module.includes("script-path=https://raw.githubusercontent.com/Nimenta727/Apple-Intelligence-Exchange-Secure/e131a98de68fc2abadf2bf77ee1cedc04908a23c/scripts/aies_deepseek_v1.js,enable=true"))fail("v1 requires one enabled request hook with pinned runtime");
+if(v1Hooks.length!==1||/type=http-response/.test(v1Module)||!v1Module.includes("script-path=https://raw.githubusercontent.com/Nimenta727/AIES/e131a98de68fc2abadf2bf77ee1cedc04908a23c/scripts/aies_deepseek_v1.js,enable=true"))fail("v1 requires one enabled request hook with pinned runtime");
 if(failed)process.exit(1);
 console.log("AIES v0.6 checks passed: "+markdown.length+" Markdown files, "+checked+" links, production + opt-in passive module, pinned dual hooks.");
