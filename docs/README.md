@@ -1,4 +1,8 @@
-# AIES 文档中心（2026-11-19 调试重构归档）
+# AIES 文档中心
+
+**当前唯一推荐安装入口：** [DeepSeek v1.0 安装指南](INSTALL_DEEPSEEK_V1_ZH.md) · [2026-12-16 重建记录](routine/2026-12-16-deepseek-v1-rebuild.md)。以下旧版调试文档仅为历史归档。
+
+## 历史记录
 
 **新增 WritingTools 纯结构探针：** [只读 Qwen 诊断指南中的 WritingTools 操作](QWEN_PASSIVE_DIAG_ZH.md)；可独立手动授权，检查 Compose 分组及 SSE 字段，不保存选中文本或回答。
 

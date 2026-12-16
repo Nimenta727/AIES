@@ -1,0 +1,29 @@
+# AIES DeepSeek v1.0 安装与使用（2026-12-16）
+
+本版是面向国行 Apple 智能第三方扩展的 **DeepSeek 专用** Shadowrocket 适配器。它不是对 Siri 系统路由的修改，也不支持全部 Apple Intelligence 功能。
+
+## 安装（仅一个模块）
+
+1. Shadowrocket 中关闭或删除历史 AIES 模块 60–64、旧 REJECT 规则及其他会拦截同一千问接口的模块。
+2. 确认 Shadowrocket 的 MITM 根证书已安装并在 iOS 设置中完全信任；MITM 功能已开启，模块的 hostname 只包括 prod-yabuli.qianwen.com。
+3. 在配置 → 模块中，从 URL 添加：
+   
+   https://raw.githubusercontent.com/Nimenta727/Apple-Intelligence-Exchange-Secure/main/shadowrocket/AIES-DEEPSEEK-V1.sgmodule
+
+   该模块自动拉取固定提交的引擎，不需要手动安装 JS 到 Script 文件夹。
+4. 如果以前写入的 API Key 仍在 Shadowrocket 本地存储，不需要再次配置。否则下载 [provision_key_ONCE.js](../scripts/provision_key_ONCE.js)，只在设备临时副本中替换占位符，通过 Shadowrocket 本地脚本测试执行一次，然后移除含真实 Key 的临时文件；不要把 Key 粘贴到模块 URL、仓库或日志。
+5. 启用 AIES DeepSeek v1.0，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
+
+## 行为
+
+- Siri 首问与 session-scoped 追问共用唯一请求钩子。本地生成正确的 session/response/choice 外壳，沿用原生 model 标识作为协议兼容字段；实际上只请求 DeepSeek。Siri 系统品牌可能仍显示千问。
+- 对话按 URL 的 session ID 恢复近期历史；不使用全局“上次提问”。没有历史时只回答当前问题，记录固定状态码。支持线性续聊，不实现多分支选择回溯。
+- 支持写作工具“撰写”及已识别 Compose 分组；按 content_property 调整正文键，并返回三条固定的修改建议。其他校对、摘要、图片、附件、工具调用不属于已实现的功能。
+- 默认模型 deepseek-flash，官方 HTTPS Chat Completions，关闭思考模式。限制输出为 Siri 1200 token、写作 4096 token，调用预算分别 25 秒、55 秒。SSE 由完整回答一次性构造，不是真正逐字透传；iOS 自身等待限制可能短于这些预算。
+- 不向千问发送成功拦截的推理请求，不静默回退千问。无法解析或不支持的请求明确失败；API 失败显示本地错误说明。若 iOS 未触发扩展、代理关闭或流量没经过脚本，模块无法控制系统结果。
+- 仅传用户/助手文本到 api.deepseek.com；不转发认证头、系统工具定义、附件或原始请求体。会话最多保留 6 段、每段 24 条/24,000 字符，读取时逻辑过期 10 分钟，下次成功写入清理过期内容；历史与 Key 使用 Shadowrocket 持久化存储，非额外加密。若需主动清除，使用更新后的 [clear_key_ONCE.js](../scripts/clear_key_ONCE.js)，会清除 Key 与 v1 历史。关闭模块不会自动清除存储。
+- 日志仅输出固定状态，成功为 AIES V1 / DEEPSEEK_OK；不打印正文、密钥、完整 URL 或响应。
+
+## 兼容性说明
+
+本版根据 [Siri-LLM 源码](https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm) 的已公开实现及 AIES 历史抓包结构重建，参见 [维护记录](routine/2026-12-16-deepseek-v1-rebuild.md)。只进行 JavaScript 语法检查，未使用真实密钥、模型调用、抓包、端到端或 Shadowrocket 真机验收。上游报告 Surge/Loon 文字回答和 iOS/Mac 续聊验证，未声称 Shadowrocket 或写作工具真机已通过。系统意图路由无法由该 Qwen 入口钩子改变。

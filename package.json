@@ -1,11 +1,11 @@
 {
   "name": "apple-intelligence-exchange-secure",
-  "version": "0.6.0-beta",
+  "version": "1.0.0",
   "private": true,
-  "description": "Experimental Shadowrocket Siri and WritingTools Compose DeepSeek adapter; live WritingTools unverified.",
+  "description": "Dedicated DeepSeek adapter for Shadowrocket Siri and WritingTools Compose (device compatibility unverified).",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check scripts/aies_siri_deepseek_v06.js && node --check scripts/aies_siri_deepseek_v07_request_first.js && node --check scripts/aies_siri_deepseek_v08_native_sse.js && node --check scripts/siri_group_probe_ONCE.js && node --check scripts/siri_group_probe_STOP_ONCE.js && node --check scripts/siri_schema_probe_ONCE.js && node --check scripts/siri_schema_probe_STOP_ONCE.js && node --check scripts/siri_qwen_body_probe_ONCE.js && node --check scripts/siri_qwen_body_probe_STOP_ONCE.js && node --check scripts/aies_qwen_passive_diag.js && node --check scripts/qwen_passive_probe_ONCE.js && node --check scripts/qwen_passive_probe_STOP_ONCE.js && node --check scripts/ab_deepseek_trace_ONCE.js && node --check scripts/ab_deepseek_trace_STOP_ONCE.js && node --check scripts/ab_native_trace_ONCE.js && node --check scripts/ab_native_trace_STOP_ONCE.js && node --check scripts/writing_schema_probe_ONCE.js && node --check scripts/writing_schema_probe_STOP_ONCE.js && node --test tests/*.test.js && node tools/check-docs.js",
+    "check": "node --check scripts/aies_deepseek_v1.js && node --check scripts/aies_siri_deepseek_v06.js && node --check scripts/aies_siri_deepseek_v07_request_first.js && node --check scripts/aies_siri_deepseek_v08_native_sse.js && node --check scripts/siri_group_probe_ONCE.js && node --check scripts/siri_group_probe_STOP_ONCE.js && node --check scripts/siri_schema_probe_ONCE.js && node --check scripts/siri_schema_probe_STOP_ONCE.js && node --check scripts/siri_qwen_body_probe_ONCE.js && node --check scripts/siri_qwen_body_probe_STOP_ONCE.js && node --check scripts/aies_qwen_passive_diag.js && node --check scripts/qwen_passive_probe_ONCE.js && node --check scripts/qwen_passive_probe_STOP_ONCE.js && node --check scripts/ab_deepseek_trace_ONCE.js && node --check scripts/ab_deepseek_trace_STOP_ONCE.js && node --check scripts/ab_native_trace_ONCE.js && node --check scripts/ab_native_trace_STOP_ONCE.js && node --check scripts/writing_schema_probe_ONCE.js && node --check scripts/writing_schema_probe_STOP_ONCE.js && node --test tests/*.test.js && node tools/check-docs.js",
     "docs:check": "node tools/check-docs.js"
   },
   "engines": {

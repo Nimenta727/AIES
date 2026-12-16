@@ -31,6 +31,7 @@ for(const file of markdown){
  }
 }
 const activeNames=[
+ "scripts/aies_deepseek_v1.js","shadowrocket/AIES-DEEPSEEK-V1.sgmodule","docs/INSTALL_DEEPSEEK_V1_ZH.md","docs/routine/2026-12-16-deepseek-v1-rebuild.md","docs/THIRD_PARTY_SIRI_LLM_LICENSE.md",
  "README.md","README_EN.md","CHANGELOG.md","CONTRIBUTING.md",
  "docs/README.md","docs/CURRENT_STATUS_ZH.md","docs/ISSUES_AND_DECISIONS_ZH.md",
  "docs/INSTALL_SIRI_DEEPSEEK_V06_ZH.md","docs/USER_GUIDE_ZH.md",
@@ -70,11 +71,11 @@ const obsolete=["src","docs/history","docs/MAINTENANCE_ZH.md","docs/PROJECT_HAND
  "tools/build.js","tools/check-boundary.js","tools/evaluate-boundary.js"];
 for(const file of obsolete)if(fs.existsSync(path.join(root,file)))fail("obsolete file still tracked: "+file);
 const modules=all.filter(x=>x.endsWith(".sgmodule")).map(relative);
-const expectedModules=["shadowrocket/60-AIES-SIRI-DEEPSEEK-V06.sgmodule","shadowrocket/61-AIES-QWEN-PASSIVE-DIAG.sgmodule","shadowrocket/62-AIES-SIRI-DEEPSEEK-V06-LOCAL.sgmodule","shadowrocket/63-AIES-SIRI-DEEPSEEK-V07-REQUEST-FIRST-LOCAL.sgmodule","shadowrocket/64-AIES-SIRI-DEEPSEEK-V08-NATIVE-SESSION-LOCAL.sgmodule"];
-if(modules.length!==5||expectedModules.some(x=>modules.indexOf(x)<0))
+const expectedModules=["shadowrocket/60-AIES-SIRI-DEEPSEEK-V06.sgmodule","shadowrocket/61-AIES-QWEN-PASSIVE-DIAG.sgmodule","shadowrocket/62-AIES-SIRI-DEEPSEEK-V06-LOCAL.sgmodule","shadowrocket/63-AIES-SIRI-DEEPSEEK-V07-REQUEST-FIRST-LOCAL.sgmodule","shadowrocket/64-AIES-SIRI-DEEPSEEK-V08-NATIVE-SESSION-LOCAL.sgmodule","shadowrocket/AIES-DEEPSEEK-V1.sgmodule"];
+if(modules.length!==6||expectedModules.some(x=>modules.indexOf(x)<0))
  fail("expected remote v06, passive, local v06 and opt-in v07 request-first modules, got "+modules.join(","));
 const scripts=all.filter(x=>relative(x).startsWith("scripts/")&&x.endsWith(".js")).map(relative);
-if(scripts.length!==22)fail("expected 22 scripts including isolated v07 and v08 engines: "+scripts.join(","));
+if(scripts.length!==23)fail("expected 23 scripts including isolated v07 and v08 engines: "+scripts.join(","));
 const tests=all.filter(x=>relative(x).startsWith("tests/")&&x.endsWith(".test.js")).map(relative);
 if(tests.length!==4||!tests.includes("tests/siri-deepseek-v06.test.js")||!tests.includes("tests/qwen-passive-diag.test.js")||!tests.includes("tests/siri-deepseek-v07-request-first.test.js")||!tests.includes("tests/siri-deepseek-v08-native.test.js"))fail("unexpected unit tests present: "+tests.join(","));
 const moduleText=fs.readFileSync(path.join(root,"shadowrocket/60-AIES-SIRI-DEEPSEEK-V06.sgmodule"),"utf8");
@@ -173,5 +174,8 @@ if(!js.includes('version:"0.6.0-beta"'))fail("script version mismatch");
 if(!fs.readFileSync(path.join(root,"README.md"),"utf8").includes("v0.6.0-beta"))fail("README lacks current version");
 if(/DOMAIN,prod-yabuli\.qianwen\.com,REJECT/.test(moduleText))fail("conflicting reject rule in current module");
 if(/api_key=|Authorization:\s*Bearer\s+(?!["']?\+)/i.test(moduleText))fail("sensitive config in module");
+const v1Module=fs.readFileSync(path.join(root,"shadowrocket/AIES-DEEPSEEK-V1.sgmodule"),"utf8");
+const v1Hooks=v1Module.match(/^AIES DeepSeek = .*type=http-request.*script-path=.*$/gm)||[];
+if(v1Hooks.length!==1||/type=http-response/.test(v1Module)||!v1Module.includes("script-path=https://raw.githubusercontent.com/Nimenta727/Apple-Intelligence-Exchange-Secure/c38c56f840bdcf1f01b3710cb6382b25d9bb258a/scripts/aies_deepseek_v1.js,enable=true"))fail("v1 requires one enabled request hook with pinned runtime");
 if(failed)process.exit(1);
 console.log("AIES v0.6 checks passed: "+markdown.length+" Markdown files, "+checked+" links, production + opt-in passive module, pinned dual hooks.");

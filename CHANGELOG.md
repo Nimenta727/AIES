@@ -1,5 +1,11 @@
 # Changelog / 更新日志
 
+## 2026-12-16 — DeepSeek v1.0 专用模块
+
+- 基于 Siri-LLM 的公开协议实现重建单请求钩子，支持 Siri 文本、Compose 和本地线性续聊。
+- 采用 DeepSeek 官方 deepseek-flash 非思考模式；固定脚本版本，无千问推理回退。
+- 历史 60–64 保留归档；[新安装指南](docs/INSTALL_DEEPSEEK_V1_ZH.md)。仅完成静态语法校验，尚无 Shadowrocket 原生界面验收。
+
 ## 2026-11-19 — 浏览器程序员社区 / Apple 请求结构调研，新增 WritingTools Compose Beta
 
 - 同步为 61 只读诊断器增加独立、默认关闭的 **WritingTools group/请求字段类型/SSE 结构一次性探针**，仅采集 600 秒内授权的无隐私测试，不保存选中文本、答案、HTTP Header/密钥。新增独立 ONCE/STOP 本地脚本及正反面隐私测试。
