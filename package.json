@@ -1,6 +1,6 @@
 {
   "name": "apple-intelligence-exchange-secure",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Dedicated DeepSeek adapter for Shadowrocket Siri and WritingTools Compose (device compatibility unverified).",
   "scripts": {

@@ -1,4 +1,4 @@
-# AIES DeepSeek v1.0.2 安装与使用（2026-12-16）
+# AIES DeepSeek v1.0.3 安装与使用（2026-12-16）
 
 本版是面向国行 Apple 智能第三方扩展的 **DeepSeek 专用** Shadowrocket 适配器。它不是对 Siri 系统路由的修改，也不支持全部 Apple Intelligence 功能。
 
@@ -12,7 +12,7 @@
 
    该模块自动拉取固定提交的引擎，不需要手动安装 JS 到 Script 文件夹。
 4. 如果以前写入的 API Key 仍在 Shadowrocket 本地存储，不需要再次配置。否则下载 [provision_key_ONCE.js](../scripts/provision_key_ONCE.js)，只在设备临时副本中替换占位符，通过 Shadowrocket 本地脚本测试执行一次，然后移除含真实 Key 的临时文件；不要把 Key 粘贴到模块 URL、仓库或日志。
-5. 启用 AIES DeepSeek v1.0.2，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
+5. 启用 AIES DeepSeek v1.0.3，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
 
 ## 行为
 
@@ -35,3 +35,7 @@
 ## v1.0.2 — 动态 Schema
 
 23:10 真机日志已确认 HTTP/2 MITM、Siri 请求入口、CDN 脚本下载成功；旧引擎在 UNSUPPORTED_SCHEMA 退出。新引擎依据客户端声明的 content_property 生成正文并允许必要的追加元数据，安全支持基本 JSON 类型的中性值；不将 schema 或工具定义发送模型，拒绝凭据、操作、工具类必填字段。STATUS 日志只记录固定分类，不含正文或字段值。复杂 schema 约束仍非通用验证器，未完成新版本真机界面验收。
+
+## v1.0.3 — Siri 原生输出契约对齐
+
+用户 23:50 已观察到 MODEL_REQUEST_START、DEEPSEEK_OK，但 Siri UI 仍显示无法获得回答。新版按 Siri-LLM 的已公开文字响应方法输出固定正文 / suggestions / summary（Compose 为正文 / refinements），避免额外伪造未验证的必填元数据；分段按正文字符转义，然后单独结束 JSON，使用 DeepSeek 聊天站点作为继续对话 URL。保留正文来源标记，不修改 API 或会话路由。日志增加 VERSION_103 / SSE_READY / RESPONSE_SUBMIT，后两项分别表示本地 SSE 生成成功与准备交付给 Shadowrocket，不代表客户端已显示。若 Apple 客户端确实校验了额外必填字段，仍可能失败，需进一步获得真实响应结构证据。仅静态语法检查，未发起 API 或真机实验。

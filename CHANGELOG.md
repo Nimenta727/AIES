@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 2026-12-16 — v1.0.3 对齐 Siri-LLM 文本 SSE 输出
+
+- 23:50 真机日志 DeepSeek 成功返回，Siri UI 仍拒绝回答。对照 Siri-LLM 的 encoder / provider / completion 路径，调整固定文本 JSON、正文增量边界、独立元数据尾帧、续聊网址和 HTTP 缓存头。
+- 保留同一 DeepSeek API、本地密钥、会话与 CDN；明确记录 SSE_READY / RESPONSE_SUBMIT，非 UI 验收。未确认额外 schema 元数据是否必须，未进行真机实验。[维护记录](docs/routine/2026-12-16-v103-native-output.md)
+
 ## 2026-12-16 — v1.0.2 动态响应 Schema 与 CDN 下载
 
 - 真机日志 23:10 确认 HTTP/2 MITM、CDN 下载与 REQUEST_ENTER 已成功，旧引擎在 UNSUPPORTED_SCHEMA 退出。
