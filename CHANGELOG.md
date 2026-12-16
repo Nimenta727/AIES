@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 2026-12-17 — v1.0.4 有界 Schema 结构日志
+
+- 00:43 真机 HTTP/1.1 明确出现 send early response to client，仍无 Siri 回答；原生协议或交付后验收未明。
+- 正常请求加入脱敏 schema 字段类型、必填属性和缺失字段对比，不记录用户数据或头部；引擎行为保持 v1.0.3，暂不盲改输出。[维护记录](docs/routine/2026-12-17-v104-contract-observation.md)
+
 ## 2026-12-17 — v1.0.3 HTTP/1.1 MITM 兼容设置
 
 - 真机 00:38 已完成 DEEPSEEK_OK、SSE_READY、RESPONSE_SUBMIT，但 Siri UI 仍失败。针对 Shadowrocket 已有 HTTP/2 本地提前响应缺陷修复记录，模块改用 h2=false；不改引擎、API、密钥、路由或脚本提交。尚未确认根因或真机效果。[维护记录](docs/routine/2026-12-17-http1-response-transport.md)

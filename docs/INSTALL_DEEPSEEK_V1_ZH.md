@@ -1,4 +1,4 @@
-# AIES DeepSeek v1.0.3 安装与使用（2026-12-16）
+# AIES DeepSeek v1.0.4 安装与使用（2026-12-16）
 
 本版是面向国行 Apple 智能第三方扩展的 **DeepSeek 专用** Shadowrocket 适配器。它不是对 Siri 系统路由的修改，也不支持全部 Apple Intelligence 功能。
 
@@ -12,7 +12,7 @@
 
    该模块自动拉取固定提交的引擎，不需要手动安装 JS 到 Script 文件夹。
 4. 如果以前写入的 API Key 仍在 Shadowrocket 本地存储，不需要再次配置。否则下载 [provision_key_ONCE.js](../scripts/provision_key_ONCE.js)，只在设备临时副本中替换占位符，通过 Shadowrocket 本地脚本测试执行一次，然后移除含真实 Key 的临时文件；不要把 Key 粘贴到模块 URL、仓库或日志。
-5. 启用 AIES DeepSeek v1.0.3，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
+5. 启用 AIES DeepSeek v1.0.4，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
 
 ## 行为
 
@@ -43,3 +43,7 @@
 ## 2026-12-17 — HTTP/1.1 MITM 兼容设置
 
 00:38 真机日志确认 VERSION_103、DEEPSEEK_OK、SSE_READY、RESPONSE_SUBMIT，而 Siri UI 仍未显示。Shadowrocket News 2.2.81 (3146/3149) 更新说明曾涉及 HTTP/2 提前响应正文丢弃及脚本处理状态。当前模块仅将 h2 改为 false，保留 HTTPS 解密、已验证的 CDN pin、DeepSeek 密钥、路由和脚本。此项可能影响当前配置中其他 MITM 请求的 HTTP/2 协商；如不适用请恢复 h2=true。该兼容措施未真机验证，不代表确认唯一根因。请确认实际协商改为 HTTP/1.1、Siri UI 是否显示；若仍失败，需要明确设备版和实际 schema 额外字段，避免重复盲改。
+
+## v1.0.4 — 响应 Schema 结构定位（未宣称修复）
+
+00:43 HTTP/1.1 MITM 证明 Shadowrocket 已执行 send early response to client，但 Siri UI 仍没有回答。仅增加正常请求中的固定日志 SCHEMA_CONTRACT、SCHEMA_FIELD、SCHEMA_OUTPUT_MISSING，以确认 v1.0.3 的固定响应是否缺少客户端声明的字段。只记录有界键名、类型、必填标志、长度边界、枚举数量等；敏感键名脱敏，不记录任何值、原文、请求头或密钥。不改变 SSE、DeepSeek、会话或网络分流。日志筛选仅复制上述 AIES 行，务必不要分享完整 HTTP/1.1 请求头。该版本是定位增强，非真机已修复。
