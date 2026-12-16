@@ -1,5 +1,11 @@
 # Changelog / 更新日志
 
+## 2026-12-17 — v1.1.0 原生占位会话双钩子
+
+- v1.0.5 的严格字段检查已通过且 HTTP 提前响应已送出，但仍无 Siri 界面回答。参考 SAIR 原生会话 SSE 重写方案，改为请求阶段调用 DeepSeek，再以固定占位句请求千问原生会话；响应阶段保留原生标识及事件外壳、替换正文。
+- 重建占位请求，隔离真实问题、历史、工具与 DeepSeek Key；按事务标识或同 URL 精确时间关联，未匹配或协议失败不回退千问正文。
+- 沿用模型、密钥、HTTP/1.1；双钩子指向同一固定提交。清理脚本覆盖新版存储。语法及无网络模拟验证通过，真机兼容性未确认。[维护记录](docs/routine/2026-12-17-v110-native-placeholder-carrier.md)
+
 ## 2026-12-17 — v1.0.5 修复实测 strict Siri schema
 
 - 真机 00:48/00:49 确认 content、summary、isRequestingUserInput 三字段必填，禁止其他字段，旧输出缺失 isRequestingUserInput。

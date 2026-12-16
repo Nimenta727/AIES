@@ -7,5 +7,7 @@
   }
   $persistentStore.write('', 'SAIRS_DEEPSEEK_API_KEY');
   $persistentStore.write('[]', 'AIES_V1_LOCAL_SESSIONS');
+  $persistentStore.write('[]', 'AIES_V11_NATIVE_SESSIONS');
+  $persistentStore.write('[]', 'AIES_V11_NATIVE_TRANSACTIONS');
   if (typeof $done === 'function') $done();
 })();

@@ -1,14 +1,11 @@
-#!name=AIES DeepSeek v1.0.5 H1 CDN
-#!desc=DeepSeek only. Native Siri text and WritingTools Compose. No Qwen inference fallback. Use local API key. Disable legacy AIES modules.
+#!name=AIES DeepSeek v1.1.0 Native
+#!desc=DeepSeek answers; Qwen fixed placeholder native session only. Disable legacy AIES modules.
 #!system=ios
 
-# Repository renamed to Nimenta727/AIES; use the new import URL.
-# Import this module only. Existing SAIRS_DEEPSEEK_API_KEY is reused if present.
-# One request hook covers initial and session-scoped continuation. No response hooks or reject routing.
-# HTTP/1.1 MITM compatibility: avoids the HTTP/2 local-response path; not device-verified. Restore h2=true if needed.
 [MITM]
 h2 = false
 hostname = %APPEND% prod-yabuli.qianwen.com
 
 [Script]
-AIES DeepSeek = type=http-request,pattern=^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[A-Za-z0-9_-]{1,160}\/)?responses(?:\?[^#]*)?$,requires-body=true,max-size=4194304,timeout=70,script-path=https://cdn.jsdelivr.net/gh/Nimenta727/AIES@c738d22410265d80586ac3496657155e1639c588/scripts/aies_deepseek_v1.js,enable=true
+AIES Native Request = type=http-request,pattern=^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[A-Za-z0-9_-]{1,160}\/)?responses(?:\?[^#]*)?$,requires-body=true,max-size=4194304,timeout=70,script-path=https://cdn.jsdelivr.net/gh/Nimenta727/AIES@8d6fb84991578eab5be0fdfe3d9a9ee8970bab2f/scripts/aies_deepseek_v1.js,enable=true
+AIES Native Response = type=http-response,pattern=^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[A-Za-z0-9_-]{1,160}\/)?responses(?:\?[^#]*)?$,requires-body=true,max-size=4194304,timeout=70,script-path=https://cdn.jsdelivr.net/gh/Nimenta727/AIES@8d6fb84991578eab5be0fdfe3d9a9ee8970bab2f/scripts/aies_deepseek_v1.js,enable=true

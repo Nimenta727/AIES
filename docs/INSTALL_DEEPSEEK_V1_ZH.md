@@ -1,3 +1,33 @@
+# AIES DeepSeek v1.1.0 安装与使用（2026-12-17）
+
+## 当前安装
+
+1. 关闭旧 AIES 模块及同接口冲突规则，只启用本模块的请求和响应两个钩子。
+2. 已安装、完全信任 Shadowrocket MITM 根证书并开启 MITM；保留 h2=false。
+3. 导入 https://raw.githubusercontent.com/Nimenta727/AIES/main/shadowrocket/AIES-DEEPSEEK-V1.sgmodule 。两个钩子固定同一个 CDN 脚本版本。
+4. 已保存的 SAIRS_DEEPSEEK_API_KEY 直接沿用；如缺失，使用 [本地配置脚本](../scripts/provision_key_ONCE.js)，勿公开 Key。
+5. 使用 Siri 文字问题；如系统未自动选择第三方扩展，主动唤起千问。只有两钩子正常运行时才有替换保证。
+
+## 当前架构及隐私
+
+- DeepSeek 使用原问题和同一会话历史；原请求不直接放行。经用户同意，千问仅接收固定占位句 Reply with OK.、重建的文本结构与必要的原千问身份认证/协议元数据，真实问题、历史、工具说明不发送千问。千问实际提供原生占位会话和 SSE 外壳，不提供最终回答正文。
+- 保留原生 session/response/choice ID 和事件顺序，替换所有已支持的文本快照。不符合已知协议、关联不明确、响应失败时拒绝，不静默显示千问答案。请求与响应按独立事务标识或同 URL 与精确客户端时间匹配。
+- 仅支持已识别的 Siri 文本与 Compose；其他功能不保证。模型仍使用 deepseek-flash 非思考模式。日志不输出正文、原始头部或 Key。
+- 本地历史与临时事务使用 Shadowrocket 持久化存储，非额外加密，逻辑有界过期；可用 [清理脚本](../scripts/clear_key_ONCE.js) 清除 Key、旧 v1 历史与当前会话及事务。禁用模块不会自动清理。
+- 整个系统并不受模块控制；钩子缺失、设备绕过代理或未选中扩展时无法保证上述行为。
+
+## 验收状态
+
+00:53 的 v1.0.5 真机日志已验证 DEEPSEEK_OK、SCHEMA_OUTPUT_VALID 和发送 HTTP 提前响应，仍无 Siri UI 回答。新版对照已公开的 SAIR 原生会话重写思路，不再用本地伪造会话 ID 作为成功回答。只完成本地语法和无网络模拟检查，未真机验证；千问是否接受重建的占位请求、Shadowrocket 是否能向响应脚本提供完整 SSE 及关联元数据，仍待实际设备确认。
+
+日志顺序：VERSION_110 → MODEL_REQUEST_START → DEEPSEEK_OK → NATIVE_PLACEHOLDER_FORWARD → NATIVE_TX_TAG_MATCH 或 NATIVE_TX_START_MATCH → NATIVE_SSE_REWRITTEN。最后应确认 Siri 实际显示 DeepSeek 标记，不能仅凭日志宣布成功。截图请遮挡 Authorization、X-Private-Access-Token 等凭据。
+
+[本次维护记录](routine/2026-12-17-v110-native-placeholder-carrier.md)
+
+---
+
+## v1.0.x 历史记录（不再适用当前安装与行为）
+
 # AIES DeepSeek v1.0.5 安装与使用（2026-12-16）
 
 本版是面向国行 Apple 智能第三方扩展的 **DeepSeek 专用** Shadowrocket 适配器。它不是对 Siri 系统路由的修改，也不支持全部 Apple Intelligence 功能。

@@ -175,7 +175,8 @@ if(!fs.readFileSync(path.join(root,"README.md"),"utf8").includes("v0.6.0-beta"))
 if(/DOMAIN,prod-yabuli\.qianwen\.com,REJECT/.test(moduleText))fail("conflicting reject rule in current module");
 if(/api_key=|Authorization:\s*Bearer\s+(?!["']?\+)/i.test(moduleText))fail("sensitive config in module");
 const v1Module=fs.readFileSync(path.join(root,"shadowrocket/AIES-DEEPSEEK-V1.sgmodule"),"utf8");
-const v1Hooks=v1Module.match(/^AIES DeepSeek = .*type=http-request.*script-path=.*$/gm)||[];
-if(v1Hooks.length!==1||/type=http-response/.test(v1Module)||!v1Module.includes("script-path=https://cdn.jsdelivr.net/gh/Nimenta727/AIES@c738d22410265d80586ac3496657155e1639c588/scripts/aies_deepseek_v1.js,enable=true"))fail("v1 requires one enabled request hook with pinned runtime");
+const v1Hooks=v1Module.match(/^AIES Native (?:Request|Response) = .*script-path=.*$/gm)||[];
+const v1Pin="script-path=https://cdn.jsdelivr.net/gh/Nimenta727/AIES@8d6fb84991578eab5be0fdfe3d9a9ee8970bab2f/scripts/aies_deepseek_v1.js,enable=true";
+if(v1Hooks.length!==2||v1Hooks.filter(x=>x.includes("type=http-request")).length!==1||v1Hooks.filter(x=>x.includes("type=http-response")).length!==1||v1Hooks.some(x=>!x.includes(v1Pin)))fail("v1 requires two enabled hooks with the same pinned runtime");
 if(failed)process.exit(1);
 console.log("AIES v0.6 checks passed: "+markdown.length+" Markdown files, "+checked+" links, production + opt-in passive module, pinned dual hooks.");
