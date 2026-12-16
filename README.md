@@ -1,6 +1,6 @@
 # Apple Intelligence Exchange Secure (AIES)
 
-> **2026-12-16：AIES DeepSeek v1.0 — 当前唯一推荐安装入口。** 专用 DeepSeek API、单请求钩子、Siri 文字与写作工具 Compose、同 session 续聊；基于 Siri-LLM 的公开协议重新实现。旧 60–64 与下方历史记录仅作归档，不与 v1 共用。未做 Shadowrocket 真机验收，不宣称所有原生功能可用。
+> **2026-12-16：AIES DeepSeek v1.0.1 — 当前唯一推荐安装入口。** 专用 DeepSeek API、单请求钩子、Siri 文字与写作工具 Compose、同 session 续聊；基于 Siri-LLM 的公开协议重新实现。恢复成功回答来源标记及固定状态日志；旧 60–64 与下方历史记录仅作归档，不与 v1 共用。未做 Shadowrocket 真机验收，不宣称所有原生功能可用。
 >
 > [一键导入模块（Raw）](https://raw.githubusercontent.com/Nimenta727/Apple-Intelligence-Exchange-Secure/main/shadowrocket/AIES-DEEPSEEK-V1.sgmodule) · [安装指南](docs/INSTALL_DEEPSEEK_V1_ZH.md) · [维护记录](docs/routine/2026-12-16-deepseek-v1-rebuild.md)
 
