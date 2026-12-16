@@ -1,5 +1,5 @@
 /*
- * AIES v1.0.0 — DeepSeek-only Apple extension adapter for Shadowrocket.
+ * AIES v1.0.1 — DeepSeek-only Apple extension adapter for Shadowrocket.
  * MIT; protocol design adapted from Siri-LLM by baby (Yu9191), 2026.
  * https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
  * See docs/THIRD_PARTY_SIRI_LLM_LICENSE.md for attribution and MIT terms.
@@ -16,6 +16,7 @@
   var req = typeof $request !== "undefined" ? $request : null;
   var completed = false, timer = null;
   var nativeModel = "qwenapp-apple-tqa";
+  var SOURCE_MARKER = "【DeepSeek · AIES】";
   function log(code) { console.log("[AIES V1] " + code); }
   function finish(result) {
     if (completed) return;
@@ -80,6 +81,7 @@
           if (decoded && typeof decoded.content === "string" && Array.isArray(decoded.suggestions)) text = decoded.content;
           else if (decoded && typeof decoded[key] === "string" && Array.isArray(decoded.refinements)) text = decoded[key];
         } catch (_) {}
+        if (text.indexOf(SOURCE_MARKER) === 0) text = text.slice(SOURCE_MARKER.length).trim();
       } else if (!writing) {
         // Remove only a leading invocation phrase; do not change a question about Qwen.
         var cleaned = text.replace(/^\s*(?:嘿|hey|hi)\s*siri[，、,\s]*/i,"")
@@ -160,9 +162,12 @@
   try {
     var match=req && ROUTE.exec(String(req.url||""));
     if (!match) return finish({});
+    log("REQUEST_ENTER");
     if (String(req.method||req.httpMethod||"").toUpperCase()!=="POST") return reject("UNSUPPORTED_METHOD");
     var format=parse(req.body);
+    log(format.writing ? "SCENE_WRITING" : "SCENE_SIRI");
     var resumed=Boolean(match[1]), id=match[1]||"sess_"+uuid();
+    log(resumed ? "SESSION_FOLLOWUP" : "SESSION_INITIAL");
     var current=format.messages, past=resumed?lookup(id,format.writing):null;
     var full=current.some(function(m){return m.role==="assistant";})?current:bounded((past?past.messages:[]).concat(current));
     var summary=Array.from(current[current.length-1].content).slice(0,20).join("")||"DeepSeek";
@@ -175,6 +180,7 @@
     var sys=format.writing?
       "你是写作助手。按用户要求撰写或修改文字，不输出闲聊。只输出正文，不加标题以外的解释。":
       "你是 DeepSeek，通过 Siri 为用户回答问题。使用用户的语言，准确简洁。你无法直接操作设备或使用未提供的工具。";
+    log("MODEL_REQUEST_START");
     var requestBody={model:MODEL,thinking:{type:"disabled"},stream:false,max_tokens:format.writing?4096:1200,messages:[{role:"system",content:sys}].concat(full)};
     var seconds=format.writing?55:25;
     timer=setTimeout(function(){error("MODEL_TIMEOUT","请求超时，请稍后再试。");},seconds*1000);
@@ -189,7 +195,7 @@
         if(typeof text!=="string"||!text.trim()||["stop","length"].indexOf(choice.finish_reason)<0) return error("INVALID_MODEL_REPLY","模型未返回有效文本。");
         text=text.trim();
         remember(id,format.writing,full.concat([{role:"assistant",content:text}]));
-        answer(id,resumed,format,text,refs,summary,choice.finish_reason==="length"?"DEEPSEEK_OK_TRUNCATED":"DEEPSEEK_OK");
+        answer(id,resumed,format,SOURCE_MARKER+"\n"+text,refs,SOURCE_MARKER+" "+summary,choice.finish_reason==="length"?"DEEPSEEK_OK_TRUNCATED":"DEEPSEEK_OK");
       } catch (_) { error("MODEL_RESPONSE_ERROR","无法解析模型响应。"); }
     });
   } catch(e) {
