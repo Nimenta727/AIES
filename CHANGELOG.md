@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 2026-12-17 — v1.0.5 修复实测 strict Siri schema
+
+- 真机 00:48/00:49 确认 content、summary、isRequestingUserInput 三字段必填，禁止其他字段，旧输出缺失 isRequestingUserInput。
+- 完成回答时明确 false，严格按客户端允许字段生成 JSON；拒绝未知必填字段，提交前检查缺失和额外字段。保留 SSE、CDN、HTTP/1.1、密钥、会话及 API 配置，原有 Compose refinements 按声明输出。离线结构回归通过，未真机验证。[维护记录](docs/routine/2026-12-17-v105-strict-siri-schema.md)
+
 ## 2026-12-17 — v1.0.4 有界 Schema 结构日志
 
 - 00:43 真机 HTTP/1.1 明确出现 send early response to client，仍无 Siri 回答；原生协议或交付后验收未明。

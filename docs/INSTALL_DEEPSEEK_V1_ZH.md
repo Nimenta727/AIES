@@ -1,4 +1,4 @@
-# AIES DeepSeek v1.0.4 安装与使用（2026-12-16）
+# AIES DeepSeek v1.0.5 安装与使用（2026-12-16）
 
 本版是面向国行 Apple 智能第三方扩展的 **DeepSeek 专用** Shadowrocket 适配器。它不是对 Siri 系统路由的修改，也不支持全部 Apple Intelligence 功能。
 
@@ -12,7 +12,7 @@
 
    该模块自动拉取固定提交的引擎，不需要手动安装 JS 到 Script 文件夹。
 4. 如果以前写入的 API Key 仍在 Shadowrocket 本地存储，不需要再次配置。否则下载 [provision_key_ONCE.js](../scripts/provision_key_ONCE.js)，只在设备临时副本中替换占位符，通过 Shadowrocket 本地脚本测试执行一次，然后移除含真实 Key 的临时文件；不要把 Key 粘贴到模块 URL、仓库或日志。
-5. 启用 AIES DeepSeek v1.0.4，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
+5. 启用 AIES DeepSeek v1.0.5，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
 
 ## 行为
 
@@ -47,3 +47,7 @@
 ## v1.0.4 — 响应 Schema 结构定位（未宣称修复）
 
 00:43 HTTP/1.1 MITM 证明 Shadowrocket 已执行 send early response to client，但 Siri UI 仍没有回答。仅增加正常请求中的固定日志 SCHEMA_CONTRACT、SCHEMA_FIELD、SCHEMA_OUTPUT_MISSING，以确认 v1.0.3 的固定响应是否缺少客户端声明的字段。只记录有界键名、类型、必填标志、长度边界、枚举数量等；敏感键名脱敏，不记录任何值、原文、请求头或密钥。不改变 SSE、DeepSeek、会话或网络分流。日志筛选仅复制上述 AIES 行，务必不要分享完整 HTTP/1.1 请求头。该版本是定位增强，非真机已修复。
+
+## v1.0.5 — 严格 Siri 响应字段修复
+
+00:48/00:49 实际 iPad 27.3 请求要求 `content:string`、`summary:string`、`isRequestingUserInput:boolean|null`，三者必填，additionalProperties=false。v1.0.4 缺少第三项、包含未声明 suggestions。新版对完成的文字回答明确设置 isRequestingUserInput=false，仅当客户端允许才输出 suggestions/refinements；检查缺失及额外字段后才提交响应，未知必填字段不伪造。`SCHEMA_OUTPUT_VALID` 是本地字段检查通过，不代表 Siri 已展示。根据真实 schema 构造的无网络回归样例通过；未使用真实密钥或真机测试。
