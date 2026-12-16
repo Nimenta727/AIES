@@ -1,5 +1,11 @@
 # Changelog / 更新日志
 
+## 2026-12-16 — v1.0.2 动态响应 Schema 与 CDN 下载
+
+- 真机日志 23:10 确认 HTTP/2 MITM、CDN 下载与 REQUEST_ENTER 已成功，旧引擎在 UNSUPPORTED_SCHEMA 退出。
+- 响应正文按 content_property 选择；不硬编码 Siri 正文名称，兼容必填的基本 JSON 元数据，继续拒绝非文本及工具/操作类字段。不转发原始 schema 或认证头。
+- 模块启用 HTTP/2 MITM，改用已经观察到可下载旧引擎的 jsDelivr CDN，并固定新引擎提交；未验证新提交 CDN 传播、API 调用和真机显示。[维护记录](docs/routine/2026-12-16-v102-dynamic-schema.md)
+
 ## 2026-12-16 — 仓库改名后修复模块下载 URL
 
 - 仓库已公开并改名为 Nimenta727/AIES（GitHub repository ID 未变化）；更新当前模块的固定脚本 URL 和当前安装入口，避免旧 raw 域路径返回找不到文件。引擎保持 v1.0.1，无协议变化。

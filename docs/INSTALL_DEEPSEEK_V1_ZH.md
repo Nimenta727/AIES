@@ -1,4 +1,4 @@
-# AIES DeepSeek v1.0.1 安装与使用（2026-12-16）
+# AIES DeepSeek v1.0.2 安装与使用（2026-12-16）
 
 本版是面向国行 Apple 智能第三方扩展的 **DeepSeek 专用** Shadowrocket 适配器。它不是对 Siri 系统路由的修改，也不支持全部 Apple Intelligence 功能。
 
@@ -12,7 +12,7 @@
 
    该模块自动拉取固定提交的引擎，不需要手动安装 JS 到 Script 文件夹。
 4. 如果以前写入的 API Key 仍在 Shadowrocket 本地存储，不需要再次配置。否则下载 [provision_key_ONCE.js](../scripts/provision_key_ONCE.js)，只在设备临时副本中替换占位符，通过 Shadowrocket 本地脚本测试执行一次，然后移除含真实 Key 的临时文件；不要把 Key 粘贴到模块 URL、仓库或日志。
-5. 启用 AIES DeepSeek v1.0.1，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
+5. 启用 AIES DeepSeek v1.0.2，保留系统千问扩展的设置。在 Siri 中正常提问；如果系统没有自动选择扩展，用“请问千问……”唤起。无须运行协议探针。
 
 ## 行为
 
@@ -31,3 +31,7 @@
 ## v1.0.1 状态标记
 
 成功模型回答正文（含 Compose）及 Siri 摘要添加 `【DeepSeek · AIES】`；错误不使用成功标记，历史存储及转发时移除自身标记。写作内容若需直接使用，可删除首行标识。日志首条为 `REQUEST_ENTER`，随后 `SCENE_SIRI` 或 `SCENE_WRITING`、`SESSION_INITIAL` 或 `SESSION_FOLLOWUP`、`MODEL_REQUEST_START`、成功 `DEEPSEEK_OK`。如无入口日志，应先确定系统确实调用千问扩展、模块及 MITM 生效，不应重写 guzzoni.apple.com 或 guzzoni.smoot.apple.com。
+
+## v1.0.2 — 动态 Schema
+
+23:10 真机日志已确认 HTTP/2 MITM、Siri 请求入口、CDN 脚本下载成功；旧引擎在 UNSUPPORTED_SCHEMA 退出。新引擎依据客户端声明的 content_property 生成正文并允许必要的追加元数据，安全支持基本 JSON 类型的中性值；不将 schema 或工具定义发送模型，拒绝凭据、操作、工具类必填字段。STATUS 日志只记录固定分类，不含正文或字段值。复杂 schema 约束仍非通用验证器，未完成新版本真机界面验收。
