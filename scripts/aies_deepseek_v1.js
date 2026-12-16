@@ -1,5 +1,5 @@
 /*
- * AIES v1.0.1 — DeepSeek-only Apple extension adapter for Shadowrocket.
+ * AIES v1.0.2 — DeepSeek-only Apple extension adapter for Shadowrocket.
  * MIT; protocol design adapted from Siri-LLM by baby (Yu9191), 2026.
  * https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
  * See docs/THIRD_PARTY_SIRI_LLM_LICENSE.md for attribution and MIT terms.
@@ -54,15 +54,27 @@
     if (!writing && !chat && !vision) throw Error("UNSUPPORTED_CLIENT");
     if (vision) throw Error("VISION_NOT_SUPPORTED");
     if (writing && group && !/^compose/i.test(group) && fmt.content_property !== "body") throw Error("UNSUPPORTED_WRITING");
+    var schema = fmt.schema && typeof fmt.schema === "object" ? fmt.schema : {};
+    var props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
+    var required = Array.isArray(schema.required) ? schema.required : [];
     var key = typeof fmt.content_property === "string" && fmt.content_property ? fmt.content_property : (writing ? "body" : "content");
-    // Only known text response contracts. Accept advertised safe alternate body keys for compose.
-    if (!/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(key) || /^(refinements|suggestions|summary|constructor|prototype)$/i.test(key)) throw Error("UNSUPPORTED_SCHEMA");
-    if (!writing && key !== "content") throw Error("UNSUPPORTED_SCHEMA");
-    var schema = fmt.schema;
-    if (schema && Array.isArray(schema.required)) {
-      var allowed = writing ? [key,"refinements"] : [key,"suggestions","summary"];
-      if (schema.required.some(function(k){return allowed.indexOf(k)<0;})) throw Error("UNSUPPORTED_SCHEMA");
+    // Siri-LLM derives the response content property from the actual request.
+    // Do not assume Siri must always name it "content" or require only three fields.
+    if (!fmt.content_property && Object.keys(props).length && !Object.prototype.hasOwnProperty.call(props,key)) {
+      var candidates = ["content","body","answer","text","response","result"].filter(function(k){return Object.prototype.hasOwnProperty.call(props,k);});
+      if (candidates.length) key=candidates[0];
     }
+    function safeField(k) {
+      return typeof k==="string" && /^[A-Za-z_][A-Za-z0-9_.-]{0,79}$/.test(k) && !/^(?:__proto__|constructor|prototype)$/i.test(k);
+    }
+    if (!safeField(key) || /^(refinements|suggestions|summary)$/i.test(key)) throw Error("UNSUPPORTED_CONTENT_KEY");
+    // Explicitly declared required metadata is handled locally, not sent to DeepSeek.
+    // Never synthesize a tool call, credential or action or copy arbitrary request data.
+    if (required.length>40 || required.some(function(k){return !safeField(k) || /(?:tool|action|credential|token|password|authorization)/i.test(k);})) throw Error("UNSUPPORTED_REQUIRED_FIELD");
+    if (schema.additionalProperties===false && Object.keys(props).length && !Object.prototype.hasOwnProperty.call(props,key)) throw Error("CONTENT_KEY_NOT_DECLARED");
+    if (props[key] && props[key].type && props[key].type!=="string" && !(Array.isArray(props[key].type)&&props[key].type.indexOf("string")>=0)) throw Error("CONTENT_NOT_TEXT");
+    if (fmt.content_property && key!=="content") log("SCHEMA_DYNAMIC_CONTENT_KEY");
+    if (required.some(function(k){return [key,"refinements","suggestions","summary"].indexOf(k)<0;})) log("SCHEMA_REQUIRED_METADATA");
     var messages = [];
     b.input.forEach(function(item){
       if (!item || item.type !== "message" || !item.message) throw Error("UNSUPPORTED_ITEM");
@@ -79,7 +91,7 @@
         try {
           var decoded = JSON.parse(text);
           if (decoded && typeof decoded.content === "string" && Array.isArray(decoded.suggestions)) text = decoded.content;
-          else if (decoded && typeof decoded[key] === "string" && Array.isArray(decoded.refinements)) text = decoded[key];
+          else if (decoded && typeof decoded[key] === "string" && (Array.isArray(decoded.refinements) || Array.isArray(decoded.suggestions) || typeof decoded.summary === "string" || decoded[key].indexOf(SOURCE_MARKER)===0)) text = decoded[key];
         } catch (_) {}
         if (text.indexOf(SOURCE_MARKER) === 0) text = text.slice(SOURCE_MARKER.length).trim();
       } else if (!writing) {
@@ -92,7 +104,7 @@
     });
     if (!messages.length || messages[messages.length-1].role !== "user") throw Error("EMPTY_INPUT");
     if (messages.reduce(function(n,m){return n+m.content.length;},0)>MAX_CHARS) throw Error("INPUT_TOO_LARGE");
-    return {writing:writing,key:key,messages:messages};
+    return {writing:writing,key:key,messages:messages,schema:schema,props:props,required:required};
   }
   function sessions() {
     try {
@@ -138,9 +150,36 @@
     frame(choices+".added",{index:0,choice:{output:[],id:cid,continue_url:continuation,status:"incomplete"}});
     frame(items+".added",{choice_index:0,item:message([]),index:0});
     frame(content+".added",{item_index:0,choice_index:0,index:0,content:atom("")});
-    var payload = {}; payload[format.key] = answer;
-    if (format.writing) payload.refinements=refinements;
-    else { payload.suggestions=["","",""]; payload.summary=summary; }
+    var payload = Object.create(null); payload[format.key] = answer;
+    var fields = format.props || {};
+    var required = format.required || [];
+    var strict = format.schema && format.schema.additionalProperties===false && Object.keys(fields).length>0;
+    function allowed(k){return !strict || Object.prototype.hasOwnProperty.call(fields,k);}
+    function neutral(spec,depth) {
+      if (!spec || typeof spec!=="object" || depth>3) return null;
+      if (Object.prototype.hasOwnProperty.call(spec,"const") && (spec.const===null || ["string","number","boolean"].indexOf(typeof spec.const)>=0)) return spec.const;
+      if (Array.isArray(spec.enum) && spec.enum.length && spec.enum.every(function(v){return v===null||["string","number","boolean"].indexOf(typeof v)>=0;})) return spec.enum[0];
+      var type=Array.isArray(spec.type)?(spec.type.indexOf("null")>=0?"null":spec.type[0]):spec.type;
+      if (type==="string") return "";
+      if (type==="boolean") return false;
+      if (type==="number" || type==="integer") return typeof spec.minimum==="number" && spec.minimum>0 ? spec.minimum : 0;
+      if (type==="array") {
+        var count=Number.isInteger(spec.minItems)?Math.min(8,Math.max(0,spec.minItems)):0;
+        return Array.from({length:count},function(){return neutral(spec.items,depth+1);});
+      }
+      if (type==="object") return {};
+      return null;
+    }
+    if (format.writing && allowed("refinements")) payload.refinements=refinements;
+    if (!format.writing && allowed("suggestions")) payload.suggestions=["","",""];
+    if (!format.writing && allowed("summary")) payload.summary=summary;
+    required.forEach(function(k){
+      if (Object.prototype.hasOwnProperty.call(payload,k)) return;
+      if(k==="summary" || k==="title") payload[k]=summary;
+      else if(k==="suggestions") payload[k]=["","",""];
+      else if(k==="refinements") payload[k]=refinements;
+      else payload[k]=neutral(fields[k],0);
+    });
     var full = JSON.stringify(payload);
     var chars = Array.from(full);
     for(var i=0;i<chars.length;i+=40) frame(content+".text.value.delta",{item_index:0,choice_index:0,content_index:0,delta:chars.slice(i,i+40).join("")});
@@ -200,7 +239,7 @@
     });
   } catch(e) {
     // Fixed error codes only; never print raw input, credentials, URLs or upstream responses.
-    var known=["INVALID_INPUT","UNSUPPORTED_CLIENT","VISION_NOT_SUPPORTED","UNSUPPORTED_WRITING","UNSUPPORTED_SCHEMA","UNSUPPORTED_ITEM","UNSUPPORTED_ROLE","INVALID_CONTENT","NON_TEXT_INPUT","EMPTY_INPUT","INPUT_TOO_LARGE"];
+    var known=["INVALID_INPUT","UNSUPPORTED_CLIENT","VISION_NOT_SUPPORTED","UNSUPPORTED_WRITING","UNSUPPORTED_SCHEMA","UNSUPPORTED_CONTENT_KEY","UNSUPPORTED_REQUIRED_FIELD","CONTENT_KEY_NOT_DECLARED","CONTENT_NOT_TEXT","UNSUPPORTED_ITEM","UNSUPPORTED_ROLE","INVALID_CONTENT","NON_TEXT_INPUT","EMPTY_INPUT","INPUT_TOO_LARGE"];
     reject(known.indexOf(e.message)>=0?e.message:"REQUEST_ERROR");
   }
 })();
